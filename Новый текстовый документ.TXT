@@ -1,0 +1,6 @@
+git init
+git add .
+git commit -m "Publish site"
+git branch -M main
+git remote add origin https://github.com/Yaroslavuselenok/Viz_dashboard.git
+git push -u origin main
