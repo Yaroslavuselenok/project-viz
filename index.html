@@ -110,13 +110,15 @@ main{padding:16px 0 50px}
 .drow{display:grid;grid-template-columns:150px 1fr 116px;gap:10px;align-items:center;padding:5px 4px;border-radius:5px;cursor:pointer}
 .drow:hover{background:#f7f8fc}
 .drow .nm{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dtrack{position:relative;height:20px;border-left:1px solid #cfd4e0;background:repeating-linear-gradient(to right,transparent 0,transparent calc(25% - 1px),#eef0f6 calc(25% - 1px),#eef0f6 25%)}
-.dtrack .seg{position:absolute;top:9px;height:3px;border-radius:2px}
+.dtrack{position:relative;height:20px;border-left:1px solid #cfd4e0;background:repeating-linear-gradient(to right,transparent 0,transparent calc(10% - 1px),#eef0f6 calc(10% - 1px),#eef0f6 10%)}
+.dtrack .seg{position:absolute;top:8px;height:5px;border-radius:3px}
+.legend .csat-scale{display:inline-flex;align-items:center}
+.legend .csat-scale i{display:block;width:110px;height:8px;border-radius:4px;margin:0 3px;background:linear-gradient(to right,#d94f5c,#e8a72c,#12a594)}
 .dtrack .dot{position:absolute;top:6px;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 2px #fff}
 .dtrack .dot.s{background:var(--blue)}.dtrack .dot.a{background:var(--teal)}
 .dval{text-align:right;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dval b{color:var(--blue)}.dval span{color:var(--teal)}.dval em{font-style:normal;color:var(--purple);font-weight:700;margin-left:6px}
-.daxis{position:relative;height:16px;margin:0 0 2px 160px;border-bottom:1px solid var(--line)}
+.daxis{position:relative;height:16px;margin:0 149px 16px 164px;border-bottom:1px solid var(--line)}
 .daxis span{position:absolute;bottom:-14px;transform:translateX(-50%);font-size:8px;color:var(--muted)}
 .daxis i{position:absolute;bottom:-4px;width:1px;height:8px;background:var(--muted)}
 .strip{position:relative;height:115px;margin:18px 0 22px;border-bottom:1px solid #cfd4e0}
@@ -241,7 +243,8 @@ svg .med{stroke:#b7bccb;stroke-width:1;stroke-dasharray:4 3}
       <div class="summary" id="summary"></div>
       <div class="dumb-head"><span>Концерт</span><span>Продажи · Явка, 0–100%</span><span style="text-align:right">Продажи / Явка · CSAT</span></div>
       <div class="dumb" id="dumb"></div>
-      <div class="legend" style="margin:8px 0 12px"><span><i style="background:var(--blue);border-radius:50%"></i>продажи</span><span><i style="background:var(--teal);border-radius:50%"></i>проходы</span><span>цвет отрезка = CSAT:</span><span><i style="background:#c9bff6"></i>ниже</span><span><i style="background:#8f79ee"></i>средний</span><span><i style="background:#5745c4"></i>выше</span><span>клик по строке — детализация</span></div>
+      <div class="daxis" id="dumbAxis"></div>
+      <div class="legend" style="margin:8px 0 12px"><span><i style="background:var(--blue);border-radius:50%"></i>продажи</span><span><i style="background:var(--teal);border-radius:50%"></i>проходы</span><span>цвет отрезка = CSAT (красный — ниже, зелёный — выше):</span><span>3,4</span><span class="csat-scale"><i></i></span><span>4,3</span></div>
       <div class="axislegend" id="barLegend"></div>
     </section>
 
@@ -326,8 +329,14 @@ const nf1 = new Intl.NumberFormat('ru-RU',{minimumFractionDigits:1,maximumFracti
 const fmt = (n,d=0)=> d? nf1.format(n) : nf.format(n);
 const pct = x => fmt(x*100,1)+'%';
 const $ = id => document.getElementById(id);
+const CSAT_LO = 3.4, CSAT_HI = 4.3; /* диапазон оценок в данных: фиксирован, чтобы цвета были сопоставимы при фильтрах */
 
 /* ---------- утилиты ---------- */
+function csatColor(v){
+  if(v===null||v===undefined||isNaN(v))return '#b9ccd3';
+  const t=Math.max(0,Math.min(1,(v-CSAT_LO)/(CSAT_HI-CSAT_LO)));
+  return t<=0.5?mixHex('#d94f5c','#e8a72c',t*2):mixHex('#e8a72c','#12a594',(t-0.5)*2);
+}
 function matchSales(c,s){return (!s.channel||c.ch===s.channel)&&(!s.type||c.tp===s.type);}
 function matchFlow(c,s){return (!s.gate||c.g===s.gate)&&(!s.channel||c.ch===s.channel)&&(!s.type||c.tp===s.type);}
 function invMode(s){return s.type==='invitation'||(s.channel==='guest_list'&&!s.type);}
@@ -501,7 +510,7 @@ function renderDumbbell(m){
   else if(state.dumSort==='csat')arr.sort((a,b)=>(b.csat===null?-1:b.csat)-(a.csat===null?-1:a.csat));
   else arr.sort((a,b)=>Math.abs(b.sell-b.att)-Math.abs(a.sell-a.att));
   const show=state.dumAll?arr:arr.slice(0,12);
-  const col=p=>p.csat===null?'#c9ccd3':p.csat<3.8?'#c9bff6':p.csat<4.2?'#8f79ee':'#5745c4';
+  const col=p=>csatColor(p.csat);
   el.innerHTML=show.map(p=>{
     const lo=Math.min(p.sell,p.att)*100,hi=Math.max(p.sell,p.att)*100;
     return `<div class="drow" data-id="${p.id}" data-tip="${p.name}<br>${p.date} · ${p.genre}<br>Продано: ${pct(p.sell)}<br>Явка: ${pct(p.att)}<br>Разрыв: ${pct(Math.abs(p.sell-p.att))}<br>CSAT: ${p.csat===null?'нет ответов':fmt(p.csat,1)} (n=${p.n})<br>нажмите для детализации">
@@ -702,6 +711,7 @@ function render(){
   const m=compute(selectedEvents(),state);
   renderChips();renderKPIs(m);renderDumbbell(m);renderMain(m);renderDoorStrip(m);renderThroughput(m);renderHeat(m);renderCSAT(m);renderSalesCurve(m);renderCalendar(m);renderTable(m);
 }
+$('dumbAxis').innerHTML=[0,10,20,30,40,50,60,70,80,90,100].map(v=>`<i style="left:${v}%"></i><span style="left:${v}%;transform:translateX(${v===0?0:v===100?'-100%':'-50%'})">${v}%</span>`).join('');
 render();
 </script>
 </body>
